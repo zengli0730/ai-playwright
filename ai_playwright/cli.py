@@ -4,7 +4,7 @@ AI + Playwright 命令行工具
 AI 先打开浏览器探索页面，找到真实元素后再生成最优脚本。
 
 用法:
-  python -m ai_playwright "登录 http://192.168.92.12:8082/ 使用admin/111111" -o ./my-scripts
+  python -m ai_playwright "打开 https://example.com 点击登录 输入user/pass 验证成功" -o ./my-scripts
   python -m ai_playwright "打开百度搜索Python" -o ./output
 """
 import argparse
@@ -38,7 +38,7 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 示例:
-  python -m ai_playwright "打开 http://192.168.92.12:8082/ 点击登录 输入admin/111111 验证登录"
+  python -m ai_playwright "打开 https://example.com 点击登录 输入user/pass 验证登录"
   python -m ai_playwright "打开百度 搜索Python 验证有结果"
   python -m ai_playwright -f task.txt -o ./scripts/
         """,

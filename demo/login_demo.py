@@ -1,18 +1,15 @@
 """
-Demo: AI + Playwright 自然语言自动化登录验证
+Demo: AI + Playwright 自然语言自动化测试
 
-流程: 打开页面 → 登录 → 验证登录成功
-
-两种模式:
-  - AI 模式: 用自然语言描述步骤，DeepSeek 自动生成代码并执行
+演示两种使用模式:
+  - AI 模式: 自然语言描述 → DeepSeek 自动生成代码并执行
   - 直接模式: 使用预写的 Playwright 代码直接执行 (无需 API Key)
 
 用法:
-  # AI 模式 (需设置 DEEPSEEK_API_KEY)
-  python demo/login_demo.py
+  python demo/login_demo.py          # AI 模式 (需设置 DEEPSEEK_API_KEY)
+  python demo/login_demo.py --direct # 直接模式
 
-  # 直接模式 (无需 API Key)
-  python demo/login_demo.py --direct
+使用前请修改下方的 TARGET_URL / USERNAME / PASSWORD 以及页面选择器。
 """
 import sys
 import os
@@ -22,9 +19,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ai_playwright import AIPlaywrightAgent, CodeExecutor, ScriptGenerator
 
-TARGET_URL = "http://192.168.92.12:8082/"
-USERNAME = "admin"
-PASSWORD = "111111"
+# ============================================================
+# 配置区 — 根据你的实际页面修改
+# ============================================================
+TARGET_URL = "https://example.com/login"
+USERNAME = "your_username"
+PASSWORD = "your_password"
 
 
 def get_page_hints(page) -> str:
@@ -57,7 +57,7 @@ def get_page_hints(page) -> str:
 
 
 def run_ai_mode(executor: CodeExecutor):
-    """AI 驱动模式：纯自然语言 → AI 一次生成最优代码 → 执行"""
+    """AI 模式: 自然语言 → AI 探索页面 → 生成最优代码 → 执行"""
     print("\n[AI 模式] DeepSeek 根据自然语言 + 页面结构一次性生成最优代码\n")
 
     try:
@@ -67,10 +67,11 @@ def run_ai_mode(executor: CodeExecutor):
         print("  提示: 设置环境变量 DEEPSEEK_API_KEY 或使用 --direct 模式")
         return False
 
+    # 用自然语言描述你的测试场景
     tasks = [
         f"打开网页 {TARGET_URL}，等待页面加载完成",
-        f"点击页面上文字为'登录'的按钮，在弹出的对话框中找到两个输入框，分别输入 {USERNAME} 和 {PASSWORD}，然后点击对话框中的'登录'按钮",
-        "验证登录成功：检查页面上是否出现了文字为 'admin' 的按钮",
+        f"点击登录按钮，在表单中输入用户名 {USERNAME} 和密码 {PASSWORD}，提交登录",
+        "验证登录成功：检查页面上是否出现了用户名或退出按钮",
     ]
 
     for i, task in enumerate(tasks):
@@ -103,69 +104,50 @@ def run_ai_mode(executor: CodeExecutor):
 
 
 def run_direct_mode(executor: CodeExecutor):
-    """直接模式：使用预写的 Playwright 代码，无需 AI"""
+    """直接模式: 使用预写的 Playwright 代码，不依赖 AI"""
     print("\n[直接模式] 使用预写 Playwright 代码执行\n")
 
     page = executor.page
 
-    # 步骤 1: 打开页面
-    print(f"[步骤 1/4] 打开 {TARGET_URL}")
+    print(f"[步骤 1/3] 打开 {TARGET_URL}")
     page.goto(TARGET_URL)
     page.wait_for_load_state("networkidle")
     print(f"  当前页面: {page.title()}")
-    executor.screenshot("demo_step1_page_loaded.png")
 
-    # 步骤 2: 点击登录按钮，打开登录对话框
-    print(f"\n[步骤 2/4] 点击登录按钮，弹出登录对话框")
-    page.locator("button:has-text('登录')").first.click()
-    page.wait_for_selector("h4:has-text('用户登录')", timeout=3000)
-    modal = page.locator("h4:has-text('用户登录')").locator("..").locator("..")
-    print(f"  对话框已打开")
+    print(f"\n[步骤 2/3] 填写表单并登录")
+    # 根据你的实际页面修改以下选择器
+    page.locator("input[name='username']").fill(USERNAME)
+    page.locator("input[name='password']").fill(PASSWORD)
+    page.locator("button[type='submit']").click()
+    page.wait_for_load_state("networkidle")
 
-    # 步骤 3: 在对话框中填写用户名密码并登录
-    print(f"\n[步骤 3/4] 输入 {USERNAME}/{PASSWORD} 并登录")
-    textboxes = modal.locator("input")
-    textboxes.nth(0).fill(USERNAME)
-    textboxes.nth(1).fill(PASSWORD)
-    modal.locator("button:has-text('登录')").click()
-    page.wait_for_timeout(1000)
-    executor.screenshot("demo_step3_after_login.png")
-
-    # 步骤 4: 验证登录成功 — 按钮从 "登录" 变成 "admin"
-    print(f"\n[步骤 4/4] 验证登录成功")
+    print(f"\n[步骤 3/3] 验证登录成功")
+    # 根据你的实际页面修改验证逻辑
     try:
-        admin_btn = page.locator("button:has-text('admin')")
-        admin_btn.wait_for(state="visible", timeout=5000)
-        print(f"  登录成功! 登录按钮已变为 '{admin_btn.inner_text()}'")
+        page.wait_for_selector("text=Welcome", timeout=5000)
+        print(f"  登录成功!")
         return True
     except Exception:
-        print(f"  验证失败: 未找到 'admin' 按钮")
-        executor.screenshot("demo_step4_verify_failed.png")
+        print(f"  验证失败: 未找到登录成功标志")
+        executor.screenshot("demo_verify_failed.png")
         return False
 
 
 def generate_standalone_script():
-    """生成独立的 Playwright 测试脚本"""
+    """生成独立可执行的 Playwright 脚本。"""
     code = f"""# 打开页面
 page.goto("{TARGET_URL}")
 page.wait_for_load_state("networkidle")
 
-# 点击登录按钮，弹出登录对话框
-page.locator("button:has-text('登录')").first.click()
-page.wait_for_selector("h4:has-text('用户登录')", timeout=3000)
-modal = page.locator("h4:has-text('用户登录')").locator("..").locator("..")
+# 填写登录表单 (根据实际页面修改选择器)
+page.locator("input[name='username']").fill("{USERNAME}")
+page.locator("input[name='password']").fill("{PASSWORD}")
+page.locator("button[type='submit']").click()
+page.wait_for_load_state("networkidle")
 
-# 在对话框中填写用户名和密码
-textboxes = modal.locator("input")
-textboxes.nth(0).fill("{USERNAME}")
-textboxes.nth(1).fill("{PASSWORD}")
-modal.locator("button:has-text('登录')").click()
-page.wait_for_timeout(1000)
-
-# 验证登录成功: 按钮从 "登录" 变成 "admin"
-admin_btn = page.locator("button:has-text('admin')")
-admin_btn.wait_for(state="visible", timeout=5000)
-print(f"登录成功! 登录按钮已变为 '{{admin_btn.inner_text()}}'")
+# 验证登录成功
+page.wait_for_selector("text=Welcome", timeout=5000)
+print("登录成功!")
 """
     script_path = ScriptGenerator.generate(
         code=code,
@@ -175,7 +157,7 @@ print(f"登录成功! 登录按钮已变为 '{{admin_btn.inner_text()}}'")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="AI + Playwright 登录验证 Demo")
+    parser = argparse.ArgumentParser(description="AI + Playwright 自动化测试 Demo")
     parser.add_argument(
         "--direct",
         action="store_true",
@@ -205,8 +187,8 @@ def main():
             print("\nDemo 执行失败，请检查错误信息。")
     finally:
         import time
-        print("\n浏览器将在 5 秒后关闭...")
-        time.sleep(5)
+        print("\n浏览器将在 3 秒后关闭...")
+        time.sleep(3)
         executor.stop()
         print("Demo 结束.")
 
